@@ -110,3 +110,5 @@ textarea{width:100%;margin-top:6px;background:#0d1626;border:1px solid var(--bor
  .comparison-table th:not(:first-child),.comparison-table td{min-width:96px;padding:9px 8px}
  .comparison-table .skip-status{white-space:normal;max-width:110px;overflow-wrap:anywhere}
 }
+
+.history-filters{margin:18px 0 12px;padding-top:12px;border-top:1px solid var(--border)}.history-filters h3{margin:0;font-size:1rem}.history-filters input,.history-filters select{min-width:0}.history-collapsible summary{cursor:pointer;list-style:none;align-items:center}.history-collapsible summary::-webkit-details-marker{display:none}.history-score-preview{white-space:nowrap;color:var(--accent);font-weight:700}.history-score-preview::after{content:' ▾'}.history-collapsible[open] .history-score-preview::after{content:' ▴'}
