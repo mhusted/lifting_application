@@ -16,7 +16,7 @@
   <header class="topbar">
     <div>
       <div class="eyebrow">WEEKLY STRENGTH TRACKER</div>
-      <h1>Lift Growth</h1><div class="app-version">v28</div>
+      <h1>Lift Growth</h1><div class="app-version">v29</div>
     </div>
     <button id="installBtn" class="ghost hidden">Install</button>
   </header>
@@ -199,7 +199,7 @@ Seated Row — 3 × 10"></textarea>
           <div id="historyPRSummary" class="stack"></div>
           <div class="summary-section"><div class="chart-heading"><strong>Workout rankings</strong><span class="muted">Goal-based score across progression, balance, volume, effort and consistency</span></div><div id="workoutRankingList" class="stack"></div></div>
         </div>
-        <div id="historyList" class="stack"></div>
+        <div class="history-filters"><h3>Find workouts</h3><label>Workout name<input id="historySearch" type="search" placeholder="Search workout name…"></label><div class="two-col"><label>From date<input id="historyFrom" type="date"></label><label>To date<input id="historyTo" type="date"></label></div><div class="two-col"><label>Workout type<select id="historyType"><option value="all">All types</option><option value="Upper">Upper Body</option><option value="Lower">Lower Body</option><option value="Full Body">Mixed / Full Body</option><option>Core</option><option>Push</option><option>Pull</option><option value="Other">Unclassified</option></select></label><label>Sort by<select id="historySort"><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="highest">Highest score</option><option value="lowest">Lowest score</option></select></label></div><button id="historyClear" type="button" class="secondary compact">Clear filters</button><p id="historyResultCount" class="muted" aria-live="polite"></p></div><div id="historyList" class="stack"></div>
       </div>
       <div class="card">
         <div class="section-head"><div><h2>Data, privacy & backup</h2><p class="muted">This version has no shared workout database and no user accounts. Workout history and routines are stored only in this browser/device.</p></div><span id="storageStatus" class="storage-status">Saved locally</span></div>

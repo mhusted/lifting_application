@@ -1,0 +1,46 @@
+name: Lift Growth iOS simulator
+on:
+  push:
+    branches: [spike/ios-simulator]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    if: github.ref == 'refs/heads/spike/ios-simulator'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned dependencies
+        run: npm ci --ignore-scripts
+      - name: Test and stage web assets
+        run: |
+          npm test
+          npm run ios:prepare
+      - name: Generate and sync the Capacitor iOS project
+        run: |
+          npx --no-install cap add ios --packagemanager SPM
+          npx --no-install cap sync ios
+      - name: Compile the unsigned iOS simulator app
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test -f build/Build/Products/Debug-iphonesimulator/App.app/App
+          test -f build/Build/Products/Debug-iphonesimulator/App.app/public/index.html
+          test -f build/Build/Products/Debug-iphonesimulator/App.app/public/vendor/xlsx-0.20.3.full.min.js
+          ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/App.app build/lift-growth-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lift-growth-ios-simulator
+          path: build/lift-growth-simulator.zip
+          if-no-files-found: error
+          retention-days: 7

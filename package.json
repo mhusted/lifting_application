@@ -1,0 +1,16 @@
+{
+  "name": "lift-growth-ios-spike",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "ios:prepare": "node scripts/stage-ios-web.cjs"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.0",
+    "@capacitor/ios": "8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.0"
+  }
+}
