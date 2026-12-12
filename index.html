@@ -9,14 +9,14 @@
   <meta name="apple-mobile-web-app-title" content="Lift Growth" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=31" />
+  <link rel="stylesheet" href="styles.css?v=32" />
   <title>Lift Growth</title>
 </head>
 <body>
   <header class="topbar">
     <div>
       <div class="eyebrow">WEEKLY STRENGTH TRACKER</div>
-      <h1>Lift Growth</h1><div class="app-version">v31</div>
+      <h1>Lift Growth</h1><div class="app-version">v32</div>
     </div>
     <button id="installBtn" class="ghost hidden">Install</button>
   </header>
@@ -55,7 +55,7 @@
         </div>
 
         <div id="manualEntryPanel" class="entry-mode-panel active">
-          <details class="rest-timer"><summary>Rest timer <span class="muted">Optional</span></summary><label>Maximum rest (seconds)<input id="restTarget" type="number" min="1" max="3600" step="1" value="90"></label><div id="restClock" class="rest-clock">1:30</div><p id="restStatus" class="muted" role="status">Ready</p><div class="rest-actions"><button id="restStart" type="button" class="primary">Start / restart</button><button id="restStop" type="button" class="secondary" disabled>Stop &amp; record</button><button id="restCancel" type="button" class="secondary" disabled>Cancel</button></div><div id="restRecorded"></div><button id="restUndo" type="button" class="text-btn" disabled>Remove last recorded rest</button><p class="muted">Keep the app open for the alarm. Recording rest is optional and does not affect scores.</p></details><label>Routine
+          <details><summary class="muted">Rest timer settings (optional)</summary><label>Default maximum rest (seconds)<input id="restDefault" type="number" min="1" max="3600" value="90"></label></details><label>Routine
             <select id="routineQuickSelect"><option value="">Blank workout</option></select>
           </label>
           <div class="two-col">
@@ -246,6 +246,7 @@ Seated Row — 3 × 10"></textarea>
         <button type="button" class="secondary small add-set">+ Add set</button>
         <button type="button" class="text-btn small fill-down">Copy Set 1 down</button>
       </div>
+      <details class="rest-timer"><summary>Rest timer <span class="muted">Optional</span></summary><label>Maximum rest (seconds)<input class="restTarget" type="number" min="1" max="3600" step="1" value="90"></label><div class="restClock rest-clock">1:30</div><p class="restStatus muted" role="status">Ready</p><div class="rest-actions"><button class="restStart primary">Start / restart</button><button class="restStop secondary" disabled>Stop &amp; record</button><button class="restCancel secondary" disabled>Cancel</button></div><div class="restRecorded"></div><button class="restUndo text-btn" disabled>Remove last recorded rest</button><p class="muted">Keep the app open for the alarm. Recording rest is optional and does not affect scores.</p></details>
     </div>
   </template>
 
@@ -282,7 +283,7 @@ Seated Row — 3 × 10"></textarea>
 
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=31"></script>
-  <script src="exercise-library.js?v=31"></script>
+  <script src="app.js?v=32"></script>
+  <script src="exercise-library.js?v=32"></script>
 </body>
 </html>
