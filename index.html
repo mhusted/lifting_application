@@ -9,14 +9,14 @@
   <meta name="apple-mobile-web-app-title" content="Lift Growth" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
   <title>Lift Growth</title>
 </head>
 <body>
   <header class="topbar">
     <div>
       <div class="eyebrow">WEEKLY STRENGTH TRACKER</div>
-      <h1>Lift Growth</h1><div class="app-version">v29</div>
+      <h1>Lift Growth</h1><div class="app-version">v30</div>
     </div>
     <button id="installBtn" class="ghost hidden">Install</button>
   </header>
@@ -55,7 +55,7 @@
         </div>
 
         <div id="manualEntryPanel" class="entry-mode-panel active">
-          <label>Routine
+          <details class="rest-timer"><summary>Rest timer <span class="muted">Optional</span></summary><label>Maximum rest (seconds)<input id="restTarget" type="number" min="1" max="3600" step="1" value="90"></label><div id="restClock" class="rest-clock">1:30</div><p id="restStatus" class="muted" role="status">Ready</p><div class="rest-actions"><button id="restStart" type="button" class="primary">Start / restart</button><button id="restStop" type="button" class="secondary" disabled>Stop &amp; record</button><button id="restCancel" type="button" class="secondary" disabled>Cancel</button></div><div id="restRecorded"></div><button id="restUndo" type="button" class="text-btn" disabled>Remove last recorded rest</button><p class="muted">Keep the app open for the alarm. Recording rest is optional and does not affect scores.</p></details><label>Routine
             <select id="routineQuickSelect"><option value="">Blank workout</option></select>
           </label>
           <div class="two-col">
@@ -141,7 +141,7 @@ Seated Row — 3 × 10"></textarea>
 
     <section id="progress" class="panel">
       <div class="card">
-        <h2>Progress</h2>
+        <h2>Progress</h2><div id="progressRest"></div>
         <p class="muted">Review total training, compare the same lift position across weeks, or select an exercise for focused progress.</p>
         <div class="progress-mode-tabs" role="group" aria-label="Progress view">
           <button class="progress-mode active" data-mode="overall">Overall</button>
@@ -282,7 +282,7 @@ Seated Row — 3 × 10"></textarea>
 
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="app.js?v=29"></script>
-  <script src="exercise-library.js?v=29"></script>
+  <script src="app.js?v=30"></script>
+  <script src="exercise-library.js?v=30"></script>
 </body>
 </html>
