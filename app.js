@@ -130,7 +130,7 @@ function renderRestRecords(){$('restRecorded').innerHTML=restSummary(recordedRes
 function startRest(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){restAudio=restAudio||new Audio();restAudio.resume().catch(()=>{})}}catch(e){}clearInterval(restInterval);const target=restDuration($('restTarget').value);$('restTarget').value=target;activeRest={start:Date.now(),target,alerted:false};$('restStop').disabled=false;$('restCancel').disabled=false;updateRest();restInterval=setInterval(updateRest,200)}
 function stopRest(){if(!activeRest)return;recordedRest.push({target:activeRest.target,actual:restElapsed(activeRest.start,Date.now())});cancelRest();renderRestRecords();saveDraft()}
 function initRest(){try{$('restTarget').value=restDuration(localStorage.getItem('liftGrowthRestDefault')||90)}catch(e){}$('restTarget').addEventListener('change',()=>{$('restTarget').value=restDuration($('restTarget').value);try{localStorage.setItem('liftGrowthRestDefault',$('restTarget').value)}catch(e){}updateRest()});$('restStart').addEventListener('click',startRest);$('restStop').addEventListener('click',stopRest);$('restCancel').addEventListener('click',cancelRest);$('restUndo').addEventListener('click',()=>{recordedRest.pop();renderRestRecords();saveDraft()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateRest()});updateRest();renderRestRecords()}
-function serializeDraft(){return {restRecords:recordedRest.slice(),date:$('date')?.value||today(),name:$('workoutName')?.value||'',routineId:$('routineQuickSelect')?.value||'',workoutTypeOverride:$('workoutType')?.value||'Auto',exercises:[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name')?.value||'',status:card.querySelector('.exercise-status')?.value||'Completed',note:card.querySelector('.exercise-note')?.value||'',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:row.querySelector('.set-weight')?.value||'',reps:row.querySelector('.set-reps')?.value||'',rir:row.querySelector('.set-rir')?.value||''}))}))}}
+function serializeDraft(){return {restRecords:recordedRest.slice(),date:$('date')?.value||today(),name:$('workoutName')?.value||'',routineId:$('routineQuickSelect')?.value||'',workoutTypeOverride:$('workoutType')?.value||'Auto',exercises:[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name')?.value||'',...loadForm(card),status:card.querySelector('.exercise-status')?.value||'Completed',note:card.querySelector('.exercise-note')?.value||'',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:row.querySelector('.set-weight')?.value||'',reps:row.querySelector('.set-reps')?.value||'',rir:row.querySelector('.set-rir')?.value||''}))}))}}
 let draftTimer=null;
 function saveDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>{storageSet(DRAFT_KEY,JSON.stringify(serializeDraft()))},180)}
 async function deleteDraft(){await storageDelete(DRAFT_KEY)}
@@ -215,11 +215,22 @@ function setupExerciseAutocomplete(input,menu,onPick){
 }
 
 // Normalizes old workouts (weight/reps/sets on an exercise) into the new per-set structure.
+function loadType(e){return ['standard','double','single','body','weighted','assisted','duration'].includes(e.loadType)?e.loadType:exerciseLoadMultiplier(e.name)===2?'double':'standard'}
+function loadFields(e){return {loadType:loadType(e),bodyweight:Math.max(0,Number(e.bodyweight)||0),bodyFraction:e.bodyFraction==null||e.bodyFraction===''?null:Math.min(100,Math.max(0,Number(e.bodyFraction)||0))}}
+function isBody(e){return ['body','weighted','assisted'].includes(loadType(e))}
+function validSet(e,s){return loadType(e)==='duration'?s.reps>0:s.reps>0&&(isBody(e)||s.weight>0)}
+function volumeParts(e){const n=normalizeExercise(e),t=n.loadType;let external=0,body=0;for(const s of n.sets){if(!validSet(n,s))continue;if(t==='duration')continue;const base=n.bodyweight&&n.bodyFraction!=null?n.bodyweight*n.bodyFraction/100:0;if(isBody(n)){body+=Math.max(0,base-(t==='assisted'?s.weight:0))*s.reps;if(t==='weighted')external+=s.weight*s.reps}else external+=s.weight*s.reps*(t==='double'?2:1)}return {external,body}}
+function performanceUnits(e){const n=normalizeExercise(e);return isBody(n)||n.loadType==='duration'?n.sets.filter(s=>validSet(n,s)).reduce((a,s)=>a+s.reps,0):exerciseVolume(n)}
+function loadForm(card){return {loadType:card.querySelector('.load-type').value,bodyweight:card.querySelector('.bodyweight').value,bodyFraction:card.querySelector('.body-fraction').value}}
+function loadPreference(name){try{return JSON.parse(localStorage.getItem('liftGrowthLoadPreferences')||'{}')[canonicalExerciseName(name).toLowerCase()]||'standard'}catch(e){return 'standard'}}
+function rememberLoad(e){try{const p=JSON.parse(localStorage.getItem('liftGrowthLoadPreferences')||'{}');p[e.name.toLowerCase()]=e.loadType;localStorage.setItem('liftGrowthLoadPreferences',JSON.stringify(p))}catch(err){}}
+function updateLoadUI(card){const t=card.querySelector('.load-type').value;card.querySelector('.body-fields').classList.toggle('hidden',!isBody({loadType:t}));card.querySelector('.set-headings').children[1].textContent=t==='weighted'?'Added lb':t==='assisted'?'Assist lb':t==='double'?'Each lb':'Weight';card.querySelector('.set-headings').children[2].textContent=t==='duration'?'Seconds':'Reps';for(const row of card.querySelectorAll('.set-entry')){row.querySelector('.set-weight').disabled=t==='body'||t==='duration';row.querySelector('.set-reps').setAttribute('aria-label',t==='duration'?'Duration seconds':'Reps')}}
+function volumeSummary(ws){const p=ws.flatMap(w=>w.exercises||[]).map(volumeParts).reduce((a,x)=>({external:a.external+x.external,body:a.body+x.body}),{external:0,body:0});return '<div class="muted">External: '+fmt(p.external)+' lb · Estimated bodyweight: '+fmt(p.body)+' lb · Combined: '+fmt(p.external+p.body)+' lb</div>'}
 function normalizeExercise(ex){
  const name=canonicalExerciseName(ex.name||'');
- if(Array.isArray(ex.sets)) return {name,status:ex.status||'Completed',note:ex.note||'',sets:ex.sets.map(s=>({weight:+s.weight||0,reps:+s.reps||0,rir:s.rir==null||s.rir===''?null:+s.rir}))};
+ if(Array.isArray(ex.sets)) return {name,...loadFields(ex),status:ex.status||'Completed',note:ex.note||'',sets:ex.sets.map(s=>({weight:+s.weight||0,reps:+s.reps||0,rir:s.rir==null||s.rir===''?null:+s.rir}))};
  const count=Math.max(1,+ex.sets||1);
- return {name,status:ex.status||'Completed',note:ex.note||'',sets:Array.from({length:count},()=>({weight:+ex.weight||0,reps:+ex.reps||0,rir:ex.rir==null?null:+ex.rir}))};
+ return {name,...loadFields(ex),status:ex.status||'Completed',note:ex.note||'',sets:Array.from({length:count},()=>({weight:+ex.weight||0,reps:+ex.reps||0,rir:ex.rir==null?null:+ex.rir}))};
 }
 function normalizedWorkout(w){return {...w,exercises:(w.exercises||[]).map(normalizeExercise)}}
 function exerciseLoadMultiplier(name){
@@ -229,19 +240,19 @@ function exerciseLoadMultiplier(name){
  if(n.includes('dumbbell')&&!/one-arm|single-arm|alternating/.test(n))return 2;
  return 1;
 }
-function exerciseVolume(ex){const n=normalizeExercise(ex),m=exerciseLoadMultiplier(n.name);return n.sets.reduce((sum,s)=>sum+s.weight*s.reps*m,0)}
+function exerciseVolume(ex){const p=volumeParts(ex);return p.external+p.body}
 function sessionVolume(w){return (w.exercises||[]).reduce((sum,e)=>sum+exerciseVolume(e),0)}
-function historicalExerciseVolumes(name,beforeWorkout){
+function historicalExerciseVolumes(name,beforeWorkout,type){
  const key=canonicalExerciseName(name).toLowerCase();
- return workouts.filter(x=>x.id!==beforeWorkout.id&&(x.date<beforeWorkout.date||(x.date===beforeWorkout.date&&String(x.id)<String(beforeWorkout.id)))).flatMap(x=>normalizedWorkout(x).exercises.filter(e=>e.name.toLowerCase()===key).map(exerciseVolume)).filter(v=>v>0).sort((x,y)=>x-y);
+ return workouts.filter(x=>x.id!==beforeWorkout.id&&(x.date<beforeWorkout.date||(x.date===beforeWorkout.date&&String(x.id)<String(beforeWorkout.id)))).flatMap(x=>normalizedWorkout(x).exercises.filter(e=>e.name.toLowerCase()===key&&loadType(e)===type).map(performanceUnits)).filter(v=>v>0).sort((x,y)=>x-y);
 }
 function relativeVolumeIndex(ex,w){
- const current=exerciseVolume(ex),history=historicalExerciseVolumes(ex.name,w);
+ const current=performanceUnits(ex),history=historicalExerciseVolumes(ex.name,w,loadType(ex));
  if(!current)return null;if(!history.length)return 100;
  const median=history[Math.floor(history.length/2)];return median?Math.max(50,Math.min(150,current/median*100)):100;
 }
-function setCountForWorkout(w){return (w.exercises||[]).reduce((sum,e)=>sum+normalizeExercise(e).sets.filter(s=>s.weight>0&&s.reps>0).length,0)}
-function bestE1ForExercise(ex){const sets=normalizeExercise(ex).sets.filter(s=>s.weight>0&&s.reps>0);return sets.length?Math.max(...sets.map(s=>e1rm(s.weight,s.reps))):0}
+function setCountForWorkout(w){return (w.exercises||[]).reduce((sum,e)=>sum+normalizeExercise(e).sets.filter(s=>validSet(e,s)).length,0)}
+function bestE1ForExercise(ex){const sets=normalizeExercise(ex).sets.filter(s=>s.weight>0&&s.reps>0);if(isBody(ex)||loadType(ex)==='duration')return 0;return sets.length?Math.max(...sets.map(s=>e1rm(s.weight,s.reps))):0}
 
 $('date').value=today();
 
@@ -255,13 +266,14 @@ function addSet(exerciseNode, values={}){
  node.querySelector('.set-rir').value=values.rir??'';
  node.querySelector('.remove-set').addEventListener('click',()=>{node.remove();renumberSets(exerciseNode);updateWorkoutClassification();});
  exerciseNode.querySelector('.set-rows').appendChild(node);
- renumberSets(exerciseNode);
+ renumberSets(exerciseNode);updateLoadUI(exerciseNode);
  return node;
 }
 function addExercise(name='',setCount=3,targetReps='',prefillSets=null,target=null){
  const node=$('exerciseTemplate').content.firstElementChild.cloneNode(true);
  const nameInput=node.querySelector('.exercise-name');
  nameInput.value=canonicalExerciseName(name);
+ node.querySelector('.load-type').value=target?.loadType||loadPreference(name);node.querySelector('.bodyweight').value=target?.bodyweight||'';node.querySelector('.body-fraction').value=target?.bodyFraction??'';node.querySelector('.load-type').addEventListener('change',()=>{updateLoadUI(node);updateWorkoutClassification()});nameInput.addEventListener('change',()=>{node.querySelector('.load-type').value=loadPreference(nameInput.value);updateLoadUI(node)});
  if(target?.status)node.querySelector('.exercise-status').value=target.status;
  if(target?.note)node.querySelector('.exercise-note').value=target.note;
  setupExerciseAutocomplete(nameInput,node.querySelector('.exercise-suggestions'),()=>{renderPreviousPerformance(node);updateWorkoutClassification();});
@@ -305,11 +317,11 @@ $('routineQuickSelect').addEventListener('change',e=>{
 
 $('saveWorkout').addEventListener('click',async()=>{
  const exercises=[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({
-  name:canonicalExerciseName(card.querySelector('.exercise-name').value),status:card.querySelector('.exercise-status')?.value||'Completed',note:card.querySelector('.exercise-note')?.value.trim()||'',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value||0,reps:+row.querySelector('.set-reps').value||0,rir:row.querySelector('.set-rir').value===''?null:+row.querySelector('.set-rir').value})).filter(s=>s.weight>0&&s.reps>0)
+  name:canonicalExerciseName(card.querySelector('.exercise-name').value),...loadForm(card),status:card.querySelector('.exercise-status')?.value||'Completed',note:card.querySelector('.exercise-note')?.value.trim()||'',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value||0,reps:+row.querySelector('.set-reps').value||0,rir:row.querySelector('.set-rir').value===''?null:+row.querySelector('.set-rir').value})).filter(s=>validSet(loadForm(card),s))
  })).filter(x=>x.name&&(x.sets.length||x.status!=='Completed'));
- if(!exercises.some(x=>x.sets.length)){alert('Add at least one exercise with a completed set (weight and reps).');return;}
+ if(!exercises.some(x=>x.sets.length)){alert('Add at least one completed set.');return;}
  workouts.push({id:uid(),date:$('date').value||today(),name:$('workoutName').value.trim()||'Workout',workoutTypeOverride:$('workoutType')?.value||'Auto',goal:$('workoutGoal')?.value||'Balanced',note:$('workoutNote')?.value.trim()||'',restRecords:recordedRest.slice(),exercises});
- workouts.sort((a,b)=>a.date.localeCompare(b.date));const saved=await saveWorkouts();if(!saved){alert('Lift Growth could not save this workout on this device. Please export a backup and try again.');return;}await deleteDraft();clearWorkout();$('date').value=today();renderAll();alert('Workout saved on this device.');
+ workouts.sort((a,b)=>a.date.localeCompare(b.date));const saved=await saveWorkouts();if(!saved){alert('Lift Growth could not save this workout on this device. Please export a backup and try again.');return;}exercises.forEach(rememberLoad);await deleteDraft();clearWorkout();$('date').value=today();renderAll();alert('Workout saved on this device.');
 });
 
 
@@ -562,7 +574,7 @@ $('importAsWorkout').addEventListener('click',async()=>{
   const date=$('importWorkoutDate').value||parsed.date||today();
   const name=$('importWorkoutName').value.trim()||parsed.name||'Imported Workout';
   const exercises=parsed.exercises.map(e=>({
-   name:canonicalExerciseName(e.name),
+   name:canonicalExerciseName(e.name||''),
    sets:(e.setData||[]).map(set=>({
     weight:+set.weight||0,
     reps:+set.reps||0,
@@ -787,7 +799,7 @@ function classifyWorkout(w){
  let upper=0,lower=0,core=0,unknown=0,push=0,pull=0;
  for(const e of normalizedWorkout(w).exercises){
   if(e.status!=='Completed')continue;
-  const count=e.sets.filter(s=>s.weight>0&&s.reps>0).length;if(!count)continue;
+  const count=e.sets.filter(s=>validSet(e,s)).length;if(!count)continue;
   const g=exerciseMuscleGroups(e.name);
   const u=g.some(x=>['chest','back','shoulders','biceps','triceps'].includes(x)),l=g.some(x=>['quads','hamstrings','glutes','calves'].includes(x));
   if(u&&l){upper+=count/2;lower+=count/2;}else if(u){upper+=count;if(g.some(x=>['chest','triceps'].includes(x)))push+=count;if(g.some(x=>['back','biceps'].includes(x)))pull+=count;}else if(l)lower+=count;else if(g.includes('core'))core+=count;else unknown+=count;
@@ -807,7 +819,7 @@ function classificationLabel(w){
 }
 function updateWorkoutClassification(){
  const el=$('autoWorkoutClassification');if(!el)return;
- const exercises=[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name').value,status:card.querySelector('.exercise-status')?.value||'Completed',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value,reps:+row.querySelector('.set-reps').value}))}));
+ const exercises=[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name').value,...loadForm(card),status:card.querySelector('.exercise-status')?.value||'Completed',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value,reps:+row.querySelector('.set-reps').value}))}));
  el.textContent=classificationLabel({exercises,workoutTypeOverride:$('workoutType').value});
 }
 function exerciseMuscleGroups(name){
@@ -839,7 +851,7 @@ function scoreWorkout(w){
    const avg=changes.reduce((s,x)=>s+x,0)/changes.length;progression=Math.max(8,Math.min(30,20+avg*50));
   }
  }
- const targets=targetGroups(type),worked=new Set(nw.exercises.filter(e=>e.status==='Completed'&&e.sets.some(s=>s.weight>0&&s.reps>0)).flatMap(e=>exerciseMuscleGroups(e.name))),coverage=targets.filter(x=>worked.has(x)).length/targets.length;
+ const targets=targetGroups(type),worked=new Set(nw.exercises.filter(e=>e.status==='Completed'&&e.sets.some(s=>validSet(e,s))).flatMap(e=>exerciseMuscleGroups(e.name))),coverage=targets.filter(x=>worked.has(x)).length/targets.length;
  let balance=25*coverage;
  if(type==='Upper'&&worked.has('chest')&&worked.has('back'))balance=Math.min(25,balance+2);
  if(type==='Lower'&&worked.has('quads')&&worked.has('hamstrings'))balance=Math.min(25,balance+2);
@@ -849,11 +861,11 @@ function scoreWorkout(w){
  // Score volume relative to each exercise's own historical baseline rather than
  // allowing naturally heavy movements (for example leg press) to dominate.
  let volume=20*Math.max(.45,Math.min(1,1-Math.abs(1-ratio)*.45));
- const sets=nw.exercises.flatMap(e=>e.sets).filter(s=>s.weight>0&&s.reps>0),rir=sets.filter(s=>s.rir!=null).map(s=>s.rir);
+ const sets=nw.exercises.flatMap(e=>e.sets.filter(s=>validSet(e,s))),rir=sets.filter(s=>s.rir!=null).map(s=>s.rir);
  const effortScored=rir.length>0;
  let effort=null;
  if(effortScored){const avg=rir.reduce((s,x)=>s+x,0)/rir.length;const ideal=goal==='Strength'?2:goal==='Hypertrophy'?1.5:2;effort=Math.max(5,15-Math.abs(avg-ideal)*2.5);}
- const exConsistency=nw.exercises.map(e=>{const s=e.sets.filter(x=>x.weight>0&&x.reps>0);if(s.length<2)return 1;const perf=s.map(x=>e1rm(x.weight,x.reps)),hi=Math.max(...perf),lo=Math.min(...perf);return hi?Math.max(0,1-(hi-lo)/hi):1});
+ const exConsistency=nw.exercises.map(e=>{const s=e.sets.filter(x=>validSet(e,x));if(s.length<2)return 1;const perf=s.map(x=>isBody(e)||loadType(e)==='duration'?x.reps:e1rm(x.weight,x.reps)),hi=Math.max(...perf),lo=Math.min(...perf);return hi?Math.max(0,1-(hi-lo)/hi):1});
  const consistency=10*(exConsistency.length?exConsistency.reduce((s,x)=>s+x,0)/exConsistency.length:0);
  const weights=goal==='Strength'?{p:1.15,b:.8,v:.85,e:1.05,c:1}:{p:1,b:1,v:1,e:1,c:1};
  if(goal==='Hypertrophy'){weights.p=.9;weights.b=1.05;weights.v=1.15;weights.e=1.05;}
@@ -882,15 +894,15 @@ function exerciseRows(name){
  const rows=[];
  workouts.forEach(w=>{
   const matching=normalizedWorkout(w).exercises.filter(e=>e.name===name);if(!matching.length)return;
-  const sets=matching.flatMap(e=>e.sets).filter(s=>s.weight>0&&s.reps>0);if(!sets.length)return;
-  rows.push({date:w.date,workoutId:w.id,workoutName:w.name,sets,weight:Math.max(...sets.map(s=>s.weight)),vol:exerciseVolume({name:name,sets:sets}),e1:Math.max(...sets.map(s=>e1rm(s.weight,s.reps)))});
+  const sets=matching.flatMap(e=>e.sets.filter(s=>validSet(e,s)));if(!sets.length)return;
+  rows.push({date:w.date,workoutId:w.id,workoutName:w.name,sets,weight:Math.max(...sets.map(s=>s.weight)),vol:matching.reduce((sum,e)=>sum+exerciseVolume(e),0),e1:Math.max(...matching.map(bestE1ForExercise))});
  });return rows.sort((a,b)=>a.date.localeCompare(b.date));
 }
 function allTrainingRows(){
  return workouts.map(w=>({date:w.date,workoutId:w.id,workoutName:w.name,vol:sessionVolume(w)})).filter(r=>r.vol>0).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function personalRecords(){
- return allExerciseNames().map(name=>{const rows=exerciseRows(name);if(!rows.length)return null;const best=rows.reduce((a,b)=>b.e1>a.e1?b:a);return {name,e1:best.e1,weight:best.weight,date:best.date,workoutName:best.workoutName};}).filter(Boolean).sort((a,b)=>b.e1-a.e1);
+ return allExerciseNames().map(name=>{const rows=exerciseRows(name);if(!rows.some(r=>r.e1>0))return null;const best=rows.reduce((a,b)=>b.e1>a.e1?b:a);return {name,e1:best.e1,weight:best.weight,date:best.date,workoutName:best.workoutName};}).filter(Boolean).sort((a,b)=>b.e1-a.e1);
 }
 function renderPRList(targetId,limit=0){
  const prs=personalRecords(),shown=limit?prs.slice(0,limit):prs,el=$(targetId);if(!el)return;
@@ -918,7 +930,7 @@ function renderHistory(){
  if(isAll){
   renderWorkoutRankings();
   $('historyTotalVolume').textContent=`${fmt(workouts.reduce((sum,w)=>sum+sessionVolume(w),0))} lb`;$('historyPRCount').textContent=personalRecords().length;renderPRList('historyPRSummary',5);
-  filtered.forEach(w=>{const nw=normalizedWorkout(w),d=document.createElement('details');d.className='history-item history-collapsible';d.innerHTML=`<summary class="history-top"><div><strong>${escapeHtml(w.name)}</strong><div class="muted">${fmtDate(w.date)} · ${setCountForWorkout(w)} sets · ${fmt(sessionVolume(w))} lb total volume</div></div><span class="history-score-preview">${scoreWorkout(w).score}/100</span></summary>${workoutScoreHtml(w)}${restSummary(restRecords(w))}<button class="delete-workout" data-id="${w.id}">Delete workout</button><div class="history-exercises">${nw.exercises.map(e=>{const bestSet=e.sets.reduce((best,s)=>e1rm(s.weight,s.reps)>e1rm(best.weight,best.reps)?s:best,e.sets[0]||{weight:0,reps:0}),vol=e.sets.reduce((sum,s)=>sum+s.weight*s.reps,0),reps=e.sets.reduce((sum,s)=>sum+s.reps,0);return `<div class="history-exercise history-exercise-card"><strong>${escapeHtml(e.name)}</strong><span class="muted set-sequence">${escapeHtml(setSummary(e))}</span><div class="exercise-metrics"><div><small>EST. 1-REP MAX</small><strong>${Math.round(bestE1ForExercise(e))} lb</strong><span>Based on ${fmt(bestSet.weight)} × ${bestSet.reps}</span></div><div><small>TOTAL VOLUME</small><strong>${fmt(vol)} lb</strong><span>${e.sets.length} sets · ${reps} reps</span></div></div></div>`}).join('')}</div>`;el.appendChild(d)});
+  filtered.forEach(w=>{const nw=normalizedWorkout(w),d=document.createElement('details');d.className='history-item history-collapsible';d.innerHTML=`<summary class="history-top"><div><strong>${escapeHtml(w.name)}</strong><div class="muted">${fmtDate(w.date)} · ${setCountForWorkout(w)} sets · ${fmt(sessionVolume(w))} lb total volume</div></div><span class="history-score-preview">${scoreWorkout(w).score}/100</span></summary>${workoutScoreHtml(w)}${restSummary(restRecords(w))}${volumeSummary([w])}<button class="delete-workout" data-id="${w.id}">Delete workout</button><div class="history-exercises">${nw.exercises.map(e=>{const bestSet=e.sets.reduce((best,s)=>e1rm(s.weight,s.reps)>e1rm(best.weight,best.reps)?s:best,e.sets[0]||{weight:0,reps:0}),vol=exerciseVolume(e),reps=e.sets.reduce((sum,s)=>sum+s.reps,0);return `<div class="history-exercise history-exercise-card"><strong>${escapeHtml(e.name)}</strong><span class="muted set-sequence">${escapeHtml(setSummary(e))}</span><div class="exercise-metrics"><div><small>EST. 1-REP MAX</small><strong>${Math.round(bestE1ForExercise(e))} lb</strong><span>Based on ${fmt(bestSet.weight)} × ${bestSet.reps}</span></div><div><small>TOTAL VOLUME</small><strong>${fmt(vol)} lb</strong><span>${e.sets.length} sets · ${reps} reps</span></div></div></div>`}).join('')}</div>`;el.appendChild(d)});
   if(!filtered.length&&workouts.length)el.innerHTML='<div class="empty-state"><strong>No matching workouts.</strong><span>Change or clear your filters.</span></div>';else if(!workouts.length)el.innerHTML='<div class="empty-state"><strong>No workouts yet.</strong><span>Log or import your first completed workout to start tracking progress.</span></div>';
  }else{
   const rows=exerciseRows(name).filter(r=>order.has(r.workoutId)).sort((a,b)=>order.get(a.workoutId)-order.get(b.workoutId));
@@ -984,7 +996,7 @@ function renderLiftMatrix(){const el=$('liftComparisonMatrix');if(!el)return;con
 function renderComparisonTables(){renderExerciseMatrix();renderLiftMatrix()}
 
 function renderProgress(){
- const restRows=filterRowsByRange([...workouts].sort((a,b)=>a.date.localeCompare(b.date)),currentRange);$('progressRest').innerHTML=restSummary(restRows.flatMap(restRecords));
+ const restRows=filterRowsByRange([...workouts].sort((a,b)=>a.date.localeCompare(b.date)),currentRange);$('progressRest').innerHTML=restSummary(restRows.flatMap(restRecords))+volumeSummary(restRows);
  const name=$('exerciseSelect').value||'__all__',isAll=name==='__all__',isLift=isAll&&currentProgressMode==='lift';$('allProgressSummary').classList.toggle('hidden',!isAll||isLift);$('liftProgressSummary').classList.toggle('hidden',!isLift);$('exerciseProgressDetail').classList.toggle('hidden',isAll);$('timeGroupingControl')?.classList.toggle('hidden',isLift);$('visualizationControl')?.classList.toggle('hidden',isLift);
  if(isLift){renderLiftComparisons();renderLiftMatrix();return;}
  if(isAll){renderExerciseMatrix();const rows=filterRowsByRange(allTrainingRows(),currentRange),points=aggregateRows(rows,'volume',currentGrouping);$('overallVolume').textContent=`${fmt(rows.reduce((s,r)=>s+r.vol,0))} lb`;$('overallPRs').textContent=personalRecords().length;drawChart(points,'volume',currentViz,'volumeChart');$('volumeChange').innerHTML=changeHtml(pctChange(points),`${currentGrouping} volume`);$('progressViewSummary').textContent=`${groupLabel(currentGrouping)} view · ${rows.length} workout${rows.length===1?'':'s'} · ${rangeLabel(currentRange)}`;renderPRList('prSummary');return;}
