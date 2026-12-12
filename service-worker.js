@@ -1,5 +1,5 @@
-const CACHE='lift-growth-v31';
-const ASSETS=['./','./index.html','./styles.css?v=31','./app.js?v=31','./exercise-library.js?v=31','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
+const CACHE='lift-growth-v32';
+const ASSETS=['./','./index.html','./styles.css?v=32','./app.js?v=32','./exercise-library.js?v=32','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });
