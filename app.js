@@ -574,7 +574,7 @@ $('importAsWorkout').addEventListener('click',async()=>{
   const date=$('importWorkoutDate').value||parsed.date||today();
   const name=$('importWorkoutName').value.trim()||parsed.name||'Imported Workout';
   const exercises=parsed.exercises.map(e=>({
-   name:canonicalExerciseName(e.name),
+   name:canonicalExerciseName(e.name||''),
    sets:(e.setData||[]).map(set=>({
     weight:+set.weight||0,
     reps:+set.reps||0,
@@ -819,7 +819,7 @@ function classificationLabel(w){
 }
 function updateWorkoutClassification(){
  const el=$('autoWorkoutClassification');if(!el)return;
- const exercises=[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name').value,status:card.querySelector('.exercise-status')?.value||'Completed',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value,reps:+row.querySelector('.set-reps').value}))}));
+ const exercises=[...document.querySelectorAll('#exerciseRows .exercise-card')].map(card=>({name:card.querySelector('.exercise-name').value,...loadForm(card),status:card.querySelector('.exercise-status')?.value||'Completed',sets:[...card.querySelectorAll('.set-entry')].map(row=>({weight:+row.querySelector('.set-weight').value,reps:+row.querySelector('.set-reps').value}))}));
  el.textContent=classificationLabel({exercises,workoutTypeOverride:$('workoutType').value});
 }
 function exerciseMuscleGroups(name){
@@ -902,7 +902,7 @@ function allTrainingRows(){
  return workouts.map(w=>({date:w.date,workoutId:w.id,workoutName:w.name,vol:sessionVolume(w)})).filter(r=>r.vol>0).sort((a,b)=>a.date.localeCompare(b.date));
 }
 function personalRecords(){
- return allExerciseNames().map(name=>{const rows=exerciseRows(name);if(!rows.length)return null;const best=rows.reduce((a,b)=>b.e1>a.e1?b:a);return {name,e1:best.e1,weight:best.weight,date:best.date,workoutName:best.workoutName};}).filter(Boolean).sort((a,b)=>b.e1-a.e1);
+ return allExerciseNames().map(name=>{const rows=exerciseRows(name);if(!rows.some(r=>r.e1>0))return null;const best=rows.reduce((a,b)=>b.e1>a.e1?b:a);return {name,e1:best.e1,weight:best.weight,date:best.date,workoutName:best.workoutName};}).filter(Boolean).sort((a,b)=>b.e1-a.e1);
 }
 function renderPRList(targetId,limit=0){
  const prs=personalRecords(),shown=limit?prs.slice(0,limit):prs,el=$(targetId);if(!el)return;
